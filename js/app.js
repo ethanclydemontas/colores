@@ -116,8 +116,11 @@ async function loadPalettes(reset = false) {
   const parameters = new URLSearchParams({
     feed: state.feed,
     limit: '12',
-    offset: String(state.offset)
+    offset: state.feed === 'random' ? '0' : String(state.offset)
   });
+  if (state.feed === 'random' && state.palettes.length) {
+    parameters.set('exclude', state.palettes.map(palette => palette.id).join(','));
+  }
   if (state.feed === 'popular') parameters.set('period', state.period);
   if (state.feed === 'collection') parameters.set('ids', [...state.liked].join(','));
   if (state.query) parameters.set('q', state.query);

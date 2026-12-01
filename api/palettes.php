@@ -60,6 +60,23 @@ try {
         }
         $order = 'likes DESC, created_at DESC';
     } elseif ($feed === 'random') {
+        $excludedIds = $_GET['exclude'] ?? '';
+        if (!is_string($excludedIds)) {
+            json_response(['error' => 'invalid random page'], 400);
+        }
+        $excludedIds = array_slice(array_unique(array_filter(
+            array_map('valid_palette_id', explode(',', $excludedIds)),
+            static fn (?int $id): bool => $id !== null
+        )), 0, 500);
+        if ($excludedIds !== []) {
+            $placeholders = [];
+            foreach ($excludedIds as $index => $id) {
+                $key = ':exclude' . $index;
+                $placeholders[] = $key;
+                $parameters[$key] = $id;
+            }
+            $conditions[] = 'id NOT IN (' . implode(',', $placeholders) . ')';
+        }
         $order = 'RAND()';
     } else {
         $order = 'created_at DESC, id DESC';

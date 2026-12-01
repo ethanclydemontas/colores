@@ -24,7 +24,10 @@ $colors = array_values($colors);
 if (array_filter($colors, static fn ($color): bool => validate_input($color, 'string') === null) !== []) {
     json_response(['error' => $copy['api']['color_hex_string_required']], 400);
 }
-$colors = array_map(static fn ($color): string => strtolower(trim((string) $color)), $colors);
+$colors = array_map(
+    static fn ($color): string => strtolower(preg_replace('/^#/', '', trim((string) $color))),
+    $colors
+);
 foreach ($colors as $color) {
     if (!preg_match('/^[a-f0-9]{6}$/', $color)) {
         json_response(['error' => $copy['api']['six_digit_hex_required']], 400);

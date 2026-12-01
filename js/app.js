@@ -2,7 +2,7 @@ const frontendCopy = JSON.parse(document.body.dataset.frontendCopy);
 const text = frontendCopy.js;
 const colorTags = frontendCopy.color_tags;
 const moodTags = frontendCopy.tags;
-const { fetchJson, render, debounce } = window.colores;
+const { fetchJson, render, debounce, formatHex, bandLabelColors, copyValue } = window.colores;
 
 function readCollection() {
   try {
@@ -25,7 +25,6 @@ const state = {
   controller: null,
   hasMore: true,
   palettes: [],
-  detail: null,
   ownerToken: undefined,
   ownerTokenWarningShown: false,
   error: '',
@@ -38,19 +37,13 @@ const elements = {
   gallery: document.querySelector('.gallery'),
   artworks: document.querySelector('#artworks'),
   statusMessage: document.querySelector('#status-message'),
-  toast: document.querySelector('#toast'),
   sentinel: document.querySelector('#wall-sentinel'),
   search: document.querySelector('#search'),
   popularDropdown: document.querySelector('#popular-dropdown'),
   popularToggle: document.querySelector('#popular-toggle'),
   periodOptions: document.querySelector('#period-options'),
   tagList: document.querySelector('#tag-list'),
-  colorTagList: document.querySelector('#color-tag-list'),
-  detailModal: document.querySelector('#detail-modal'),
-  detailTitle: document.querySelector('#detail-title'),
-  detailColors: document.querySelector('#detail-colors'),
-  detailLike: document.querySelector('#detail-like'),
-  copyAll: document.querySelector('#copy-all')
+  colorTagList: document.querySelector('#color-tag-list')
 };
 const navLinks = [...elements.sidebar.querySelectorAll('.nav-link')];
 const periodButtons = [...elements.periodOptions.querySelectorAll('[data-period]')];
@@ -70,22 +63,9 @@ function saveCollection() {
   }
 }
 
-function ageLabel(dateValue) {
-  const ageInSeconds = Math.max(0, (Date.now() - new Date(dateValue).getTime()) / 1000);
-  if (!Number.isFinite(ageInSeconds)) return text.age.just_now;
-  if (ageInSeconds < 3600) return text.age.minutes.replace('{count}', Math.max(1, Math.floor(ageInSeconds / 60)));
-  if (ageInSeconds < 86400) return text.age.hours.replace('{count}', Math.floor(ageInSeconds / 3600));
-  if (ageInSeconds < 172800) return text.age.yesterday;
-  if (ageInSeconds < 604800) return text.age.days.replace('{count}', Math.floor(ageInSeconds / 86400));
-  if (ageInSeconds < 2592000) return text.age.weeks.replace('{count}', Math.floor(ageInSeconds / 604800));
-  return text.age.months.replace('{count}', Math.floor(ageInSeconds / 2592000));
-}
-
-function showToast(message) {
-  elements.toast.textContent = message;
-  elements.toast.classList.add('visible');
-  window.clearTimeout(showToast.timeout);
-  showToast.timeout = window.setTimeout(() => elements.toast.classList.remove('visible'), 1900);
+function normalizeSearchQuery(value) {
+  const query = value.trim().toLowerCase();
+  return /^#?[a-f0-9]{1,6}$/.test(query) ? query.replace(/^#/, '') : query;
 }
 
 function ownerToken() {
@@ -95,7 +75,7 @@ function ownerToken() {
   } catch (error) {
     state.ownerToken = null;
     if (!state.ownerTokenWarningShown) {
-      showToast(error.message);
+      elements.statusMessage.textContent = error.message;
       state.ownerTokenWarningShown = true;
     }
   }
@@ -106,21 +86,25 @@ function paletteMarkup(palette) {
   const colors = [palette.c1, palette.c2, palette.c3, palette.c4].map(color => String(color).toLowerCase());
   const id = Number(palette.id);
   const liked = state.liked.has(id);
-  const swatches = colors.map(color =>
-    `<button class="swatch" type="button" data-color="${escapeHtml(color)}" aria-label="${escapeHtml(text.copy_color_aria.replace('{color}', color))}" style="background:#${escapeHtml(color)}"><span>${escapeHtml(color)}</span></button>`
+  const swatches = colors.map(color => {
+    const formatted = formatHex(color);
+    const labelColors = bandLabelColors(color);
+    return `<div class="swatch" data-color="${escapeHtml(color)}" style="background:#${escapeHtml(color)};--chip:${labelColors.chip};--on:${labelColors.on}"><button class="hex copy-value" type="button" aria-live="polite" aria-label="${escapeHtml(text.copy_color_aria.replace('{color}', formatted))}">${escapeHtml(formatted)}</button></div>`;
+  }
   ).join('');
   const deleteButton = palette.is_mine
     ? `<button class="delete-button" type="button" aria-label="${escapeHtml(text.delete_palette_aria)}" title="${escapeHtml(text.delete_palette_aria)}"><span class="emo" aria-hidden="true">🗑️</span></button>`
     : '';
+  const paletteCode = colors.join('');
 
   return `<article class="artwork" data-id="${escapeHtml(palette.id)}">
-    <div class="art-frame"><div class="mat"><div class="swatches">${swatches}</div></div></div>
+    <div class="art-frame palette-art-frame"><div class="mat"><div class="swatches">${swatches}</div></div><a class="open" href="palette.php?p=${paletteCode}" aria-label="open palette no. ${escapeHtml(palette.id)}"></a></div>
     <div class="plaque">
       <div class="plaque-actions">
         <button class="like-button" type="button" aria-label="${liked ? text.unlike_aria : text.like_aria}"><span class="heart emo" aria-hidden="true">${liked ? text.liked_symbol : text.unliked_symbol}</span><span class="like-count">${escapeHtml(palette.likes)}</span></button>
         ${deleteButton}
       </div>
-      <span class="plaque-meta">${escapeHtml(ageLabel(palette.created_at))}</span>
+      <span class="plaque-meta">${escapeHtml(palette.age)}</span>
     </div>
   </article>`;
 }
@@ -227,23 +211,6 @@ function setFeed(feed) {
   loadPalettes(true);
 }
 
-async function copyText(value) {
-  try {
-    await navigator.clipboard.writeText(value);
-  } catch {
-    const field = document.createElement('textarea');
-    field.value = value;
-    field.setAttribute('readonly', '');
-    field.style.position = 'fixed';
-    field.style.opacity = '0';
-    document.body.append(field);
-    field.select();
-    document.execCommand('copy');
-    field.remove();
-  }
-  showToast(text.copy_toast.replace('{value}', value));
-}
-
 async function toggleLike(palette, button) {
   const id = Number(palette.id);
   const wasLiked = state.liked.has(id);
@@ -273,7 +240,6 @@ async function toggleLike(palette, button) {
       state.palettes = state.palettes.filter(item => Number(item.id) !== id);
       renderPalettes();
     }
-    if (state.detail?.id === id) updateDetailLike();
   } catch {
     if (wasLiked) state.liked.add(id);
     else state.liked.delete(id);
@@ -286,7 +252,7 @@ async function toggleLike(palette, button) {
       const count = button.querySelector('.like-count');
       if (count) count.textContent = previousCount;
     }
-    showToast(text.like_failed_toast);
+    elements.statusMessage.textContent = text.save_like_error;
   }
 }
 
@@ -310,32 +276,10 @@ async function deletePalette(palette, button) {
     saveCollection();
     state.palettes = state.palettes.filter(item => Number(item.id) !== Number(palette.id));
     renderPalettes();
-    showToast(text.delete_success_toast);
   } catch (error) {
     button.disabled = false;
-    showToast(error.message || text.delete_error);
+    elements.statusMessage.textContent = error.message || text.delete_error;
   }
-}
-
-function openDetail(palette) {
-  state.detail = palette;
-  elements.detailTitle.textContent = text.detail_title.replace('{id}', palette.id);
-  render(elements.detailColors, [palette.c1, palette.c2, palette.c3, palette.c4]
-    .map(color => `<div class="detail-color" style="background:#${escapeHtml(String(color).toLowerCase())}"><code>${escapeHtml(String(color).toLowerCase())}</code></div>`)
-    .join(''));
-  updateDetailLike();
-  elements.detailModal.hidden = false;
-}
-
-function updateDetailLike() {
-  if (!state.detail) return;
-  const liked = state.liked.has(Number(state.detail.id));
-  render(elements.detailLike, `<span class="heart emo" aria-hidden="true">${liked ? text.liked_symbol : text.unliked_symbol}</span><span class="like-count">${escapeHtml(state.detail.likes)}</span>`);
-  elements.detailLike.setAttribute('aria-label', liked ? text.unlike_aria : text.like_aria);
-}
-
-function closeDetail() {
-  elements.detailModal.hidden = true;
 }
 
 elements.sidebar.addEventListener('click', event => {
@@ -364,7 +308,7 @@ elements.sidebar.addEventListener('click', event => {
 });
 
 const searchPalettes = debounce(query => {
-  state.query = query.trim().toLowerCase();
+  state.query = normalizeSearchQuery(query);
   loadPalettes(true);
 }, 250);
 elements.search.addEventListener('input', () => searchPalettes(elements.search.value));
@@ -374,10 +318,11 @@ elements.artworks.addEventListener('click', event => {
   if (!card) return;
   const palette = state.palettes.find(item => Number(item.id) === Number(card.dataset.id));
   if (!palette) return;
-  const swatch = event.target.closest('.swatch');
-  if (swatch) {
-    event.stopPropagation();
-    copyText(swatch.dataset.color);
+  const hexButton = event.target.closest('.hex');
+  if (hexButton) {
+    copyValue(hexButton, hexButton.textContent, text.copied).catch(error => {
+      elements.statusMessage.textContent = error.message;
+    });
     return;
   }
   const likeButton = event.target.closest('.like-button');
@@ -392,28 +337,11 @@ elements.artworks.addEventListener('click', event => {
     deletePalette(palette, deleteButton);
     return;
   }
-  openDetail(palette);
-});
-
-elements.detailLike.addEventListener('click', () => {
-  if (state.detail) toggleLike(state.detail, elements.detailLike);
-});
-
-elements.copyAll.addEventListener('click', () => {
-  if (state.detail) copyText([state.detail.c1, state.detail.c2, state.detail.c3, state.detail.c4].map(color => String(color).toLowerCase()).join(', '));
-});
-
-elements.detailModal.addEventListener('click', event => {
-  if (event.target.closest('[data-close="detail"]')) closeDetail();
 });
 elements.sidebarToggle.addEventListener('click', event => {
   const isOpen = elements.sidebar.classList.toggle('open');
   event.currentTarget.setAttribute('aria-expanded', String(isOpen));
 });
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeDetail();
-});
-
 const parameters = new URLSearchParams(window.location.search);
 if (['new', 'popular', 'random', 'collection'].includes(parameters.get('feed'))) {
   state.feed = parameters.get('feed');
@@ -423,7 +351,7 @@ if (['month', 'year', 'all'].includes(parameters.get('period'))) {
 }
 if (moodTags.includes(parameters.get('tag'))) state.tag = parameters.get('tag');
 if (colorTags.includes(parameters.get('color_tag'))) state.colorTag = parameters.get('color_tag');
-state.query = parameters.get('q') || '';
+state.query = normalizeSearchQuery(parameters.get('q') || '');
 elements.search.value = state.query;
 syncFilters();
 
@@ -433,7 +361,7 @@ const wallObserver = new IntersectionObserver(entries => {
 wallObserver.observe(elements.sentinel);
 
 if (parameters.get('submitted') === '1') {
-  showToast(text.submit_success_toast);
+  elements.statusMessage.textContent = text.submit_success;
   window.history.replaceState(null, '', 'index.php');
 }
 

@@ -1,7 +1,10 @@
 const frontendCopy = JSON.parse(document.body.dataset.frontendCopy);
 const text = frontendCopy.js;
 const tags = frontendCopy.tags;
-const { fetchJson, render } = window.colores;
+const { fetchJson, render, formatHex, toneOnToneColor } = window.colores;
+const PALETTE_PRESETS = [
+  ['5C913B', '3B88C3', 'DD2E44', 'FFCC4D'],
+];
 const selectedTags = new Set();
 const elements = {
   form: document.querySelector('#create-form'),
@@ -23,26 +26,17 @@ let submitting = false;
 
 function updateColorSwatches(event) {
   colorEditors.forEach(({ swatch, picker, hexInput }) => {
-    if (event?.target === picker) hexInput.value = picker.value.slice(1).toLowerCase();
+    if (event?.target === picker) hexInput.value = formatHex(picker.value);
     const color = hexInput.value.trim().replace(/^#/, '').toLowerCase();
     const isValid = /^[a-f0-9]{6}$/.test(color);
     swatch.style.backgroundColor = isValid ? `#${color}` : '#ddd';
     if (isValid) {
-      swatch.style.setProperty('--swatch-ink', contrastingColor(color));
+      swatch.style.setProperty('--on', toneOnToneColor(color));
       if (picker.value.toLowerCase() !== `#${color}`) picker.value = `#${color}`;
     } else {
-      swatch.style.setProperty('--swatch-ink', '#302d28');
+      swatch.style.setProperty('--on', '#000');
     }
   });
-}
-
-function contrastingColor(hex) {
-  const channels = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16) / 255);
-  const linear = channels.map(channel => channel <= 0.04045
-    ? channel / 12.92
-    : ((channel + 0.055) / 1.055) ** 2.4);
-  const luminance = (0.2126 * linear[0]) + (0.7152 * linear[1]) + (0.0722 * linear[2]);
-  return luminance > 0.179 ? '#302d28' : '#fffdf8';
 }
 
 function currentColors() {
@@ -81,6 +75,12 @@ function renderTags(showSuggestions = false) {
 elements.swatches.addEventListener('input', event => {
   updateColorSwatches(event);
   updateValidation();
+});
+elements.swatches.addEventListener('focusout', event => {
+  const input = event.target.closest('[data-color-hex]');
+  if (input && /^[#]?[a-f0-9]{6}$/i.test(input.value.trim())) {
+    input.value = formatHex(input.value);
+  }
 });
 
 elements.tagPicker.addEventListener('click', event => {
@@ -144,5 +144,10 @@ elements.form.addEventListener('submit', async event => {
   }
 });
 
+const initialPalette = PALETTE_PRESETS[Math.floor(Math.random() * PALETTE_PRESETS.length)];
+colorInputs.forEach((input, index) => {
+  input.value = formatHex(initialPalette[index]);
+});
 updateColorSwatches();
 renderTags();
+document.documentElement.classList.remove('create-preset-pending');

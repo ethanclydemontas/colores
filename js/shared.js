@@ -1,4 +1,151 @@
+(function () {
+const copyFeedback = new WeakMap();
+
+function formatHex(value) {
+  return `#${String(value).trim().replace(/^#/, '').toUpperCase()}`;
+}
+
+function colorChannels(value) {
+  const hex = String(value).trim().replace(/^#/, '');
+  return [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16));
+}
+
+function relativeLuminance(channels) {
+  const linear = channels.map(channel => {
+    const srgb = channel / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return (0.2126 * linear[0]) + (0.7152 * linear[1]) + (0.0722 * linear[2]);
+}
+
+function contrastRatio(first, second) {
+  const luminances = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
+  return (luminances[0] + 0.05) / (luminances[1] + 0.05);
+}
+
+function rgbToHsl(channels) {
+  const [red, green, blue] = channels.map(channel => channel / 255);
+  const maximum = Math.max(red, green, blue);
+  const minimum = Math.min(red, green, blue);
+  const delta = maximum - minimum;
+  let hue = 0;
+  let saturation = 0;
+  const lightness = (maximum + minimum) / 2;
+
+  if (delta !== 0) {
+    saturation = delta / (1 - Math.abs((2 * lightness) - 1));
+    if (maximum === red) hue = ((green - blue) / delta) % 6;
+    else if (maximum === green) hue = ((blue - red) / delta) + 2;
+    else hue = ((red - green) / delta) + 4;
+    hue *= 60;
+    if (hue < 0) hue += 360;
+  }
+
+  return { hue, saturation, lightness: lightness * 100 };
+}
+
+function hslToChannels(hue, saturation, lightness) {
+  const chroma = (1 - Math.abs((2 * lightness) - 1)) * saturation;
+  const section = hue / 60;
+  const second = chroma * (1 - Math.abs((section % 2) - 1));
+  const [red, green, blue] = section < 1 ? [chroma, second, 0]
+    : section < 2 ? [second, chroma, 0]
+      : section < 3 ? [0, chroma, second]
+        : section < 4 ? [0, second, chroma]
+          : section < 5 ? [second, 0, chroma]
+            : [chroma, 0, second];
+  const offset = lightness - (chroma / 2);
+  return [red, green, blue].map(channel => Math.round((channel + offset) * 255));
+}
+
+function channelsToHex(channels) {
+  return `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+}
+
+function steppedToneColor(hue, saturation, lightness, direction, against) {
+  let previousLightness = lightness;
+
+  for (let step = 1; step <= 50; step += 1) {
+    const candidateLightness = Math.max(0, Math.min(100, lightness + (direction * step * 2)));
+    if (candidateLightness === previousLightness) break;
+    const candidate = hslToChannels(hue, saturation, candidateLightness / 100);
+    if (contrastRatio(candidate, against) >= 4.5) return candidate;
+    previousLightness = candidateLightness;
+  }
+
+  const black = [0, 0, 0];
+  const white = [255, 255, 255];
+  return contrastRatio(black, against) >= contrastRatio(white, against) ? black : white;
+}
+
+function toneOnToneColor(value) {
+  const channels = colorChannels(value);
+  const { hue, saturation, lightness } = rgbToHsl(channels);
+  const direction = relativeLuminance(channels) > 0.179 ? -1 : 1;
+  return channelsToHex(steppedToneColor(hue, saturation, lightness, direction, channels));
+}
+
+function bandLabelColors(value) {
+  const channels = colorChannels(value);
+  const { hue, saturation, lightness } = rgbToHsl(channels);
+  const direction = relativeLuminance(channels) > 0.179 ? -1 : 1;
+  const chipLightness = Math.max(0, Math.min(100, lightness - (direction * 12)));
+  const chip = hslToChannels(hue, saturation, chipLightness / 100);
+  const text = steppedToneColor(hue, saturation, lightness, direction, chip);
+  return { chip: channelsToHex(chip), on: channelsToHex(text) };
+}
+
+async function copyValue(button, value, copiedLabel) {
+  const existingFeedback = copyFeedback.get(button);
+  const copyText = existingFeedback ? existingFeedback.value : value;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(copyText);
+    } catch (error) {
+      if (!document.execCommand) throw error;
+      fallbackCopy(copyText);
+    }
+  } else {
+    fallbackCopy(copyText);
+  }
+
+  const feedback = existingFeedback || {
+    label: button.textContent,
+    value: copyText,
+    minWidth: `${button.getBoundingClientRect().width}px`,
+    timeout: 0
+  };
+  window.clearTimeout(feedback.timeout);
+  button.style.minWidth = feedback.minWidth;
+  button.textContent = copiedLabel;
+  button.classList.add('copied');
+  feedback.timeout = window.setTimeout(() => {
+    button.textContent = feedback.label;
+    button.style.minWidth = '';
+    button.classList.remove('copied');
+    copyFeedback.delete(button);
+  }, 1200);
+  copyFeedback.set(button, feedback);
+}
+
+function fallbackCopy(value) {
+  const field = document.createElement('textarea');
+  field.value = value;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.append(field);
+  field.select();
+  const copied = document.execCommand('copy');
+  field.remove();
+  if (!copied) throw new Error('unable to copy value');
+}
+
 window.colores = {
+  formatHex,
+  toneOnToneColor,
+  bandLabelColors,
+  copyValue,
   async fetchJson(url, options, fallbackMessage) {
     const response = await fetch(url, options);
     const contentType = response.headers.get('content-type') || '';
@@ -21,3 +168,4 @@ window.colores = {
     };
   }
 };
+})();

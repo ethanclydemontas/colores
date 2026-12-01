@@ -32,21 +32,6 @@ $frontendCopy = json_encode(
     </main>
   </div>
 
-  <div class="modal" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title" hidden>
-    <div class="modal-backdrop" data-close="detail"></div>
-    <section class="modal-card detail-card">
-      <button class="modal-close" data-close="detail" type="button" aria-label="<?= $htmlText('detail_close') ?>"><?= $htmlText('close_icon') ?></button>
-      <p class="eyebrow"><?= $htmlText('detail_eyebrow') ?></p>
-      <h2 id="detail-title"><?= $htmlText('detail_heading') ?></h2>
-      <div class="detail-colors" id="detail-colors"></div>
-      <div class="detail-actions">
-        <button class="secondary-button" id="copy-all" type="button"><?= $htmlText('copy_all_colors') ?></button>
-        <button class="like-button detail-like" id="detail-like" type="button"></button>
-      </div>
-    </section>
-  </div>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="js/owner-token.js" defer></script>
   <script src="js/shared.js" defer></script>
   <script src="js/app.js" defer></script>

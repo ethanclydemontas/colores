@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/palettes.php';
 $copy = require __DIR__ . '/../includes/text.php';
 
 try {
@@ -108,13 +108,16 @@ try {
     if ($query === null) {
         json_response(['error' => $copy['api']['invalid_search']], 400);
     }
-    $query = trim($query);
+    $query = strtolower(trim($query));
+    if (preg_match('/^#?[a-f0-9]{1,6}$/', $query)) {
+        $query = ltrim($query, '#');
+    }
     if ($query !== '') {
         $conditions[] = '(tags LIKE :tag_search OR colors LIKE :color_search OR c1 LIKE :hex1 OR c2 LIKE :hex2 OR c3 LIKE :hex3 OR c4 LIKE :hex4)';
         $parameters[':tag_search'] = '%' . $query . '%';
         $parameters[':color_search'] = '%' . $query . '%';
         foreach (['c1', 'c2', 'c3', 'c4'] as $index => $_column) {
-            $parameters[':hex' . ($index + 1)] = '%' . ltrim($query, '#') . '%';
+            $parameters[':hex' . ($index + 1)] = '%' . $query . '%';
         }
     }
     $tag = validate_input($_GET['tag'] ?? '', 'string');
@@ -144,15 +147,10 @@ try {
     }
 
     $where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
-    $parameters[':limit'] = $limit;
-    $parameters[':offset'] = $offset;
-    $statement = db_execute(
-        "SELECT id, c1, c2, c3, c4, tags, colors, owner_hash, likes, created_at FROM palettes {$where} ORDER BY {$order} LIMIT :limit OFFSET :offset",
-        $parameters,
-        [':limit' => PDO::PARAM_INT, ':offset' => PDO::PARAM_INT]
-    );
-    $palettes = $statement->fetchAll();
+    $palettes = select_palette_rows($where, $parameters, $order, $limit, $offset);
     foreach ($palettes as &$palette) {
+        $palette['age'] = format_palette_age((int) $palette['age_s']);
+        unset($palette['age_s']);
         $palette['is_mine'] = $ownerHash !== null
             && is_string($palette['owner_hash'])
             && hash_equals($palette['owner_hash'], $ownerHash);

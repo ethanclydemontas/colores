@@ -3,14 +3,13 @@ declare(strict_types=1);
 
 $copy = require __DIR__ . '/includes/text.php';
 $htmlText = static fn (string $key): string => htmlspecialchars($copy['html'][$key], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$defaultColors = ['e8b4bc', 'f2d5a0', 'b7c9a8', '829c9b'];
 $frontendCopy = json_encode(
     ['tags' => $copy['tags'], 'js' => $copy['js'], 'html' => $copy['html']],
     JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR
 );
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en" class="create-preset-pending">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,13 +39,13 @@ $frontendCopy = json_encode(
           <div class="art-frame">
             <div class="mat">
               <div class="swatches" id="create-swatches" role="group" aria-label="<?= $htmlText('creator_palette_aria') ?>">
-                <?php foreach ($defaultColors as $index => $color): ?>
+                <?php for ($index = 0; $index < 4; $index++): ?>
                   <?php $number = $index + 1; ?>
-                  <div class="swatch palette-editor-swatch" data-color-editor style="background:#<?= htmlspecialchars($color, ENT_QUOTES, 'UTF-8') ?>">
-                    <input class="palette-color-picker" type="color" data-color-picker value="#<?= htmlspecialchars($color, ENT_QUOTES, 'UTF-8') ?>" aria-label="<?= htmlspecialchars(str_replace('{number}', (string) $number, $copy['js']['color_picker_aria']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-                    <input class="palette-color-hex" type="text" data-color-hex name="color<?= $number ?>" value="<?= htmlspecialchars($color, ENT_QUOTES, 'UTF-8') ?>" maxlength="6" inputmode="text" autocomplete="off" aria-label="<?= htmlspecialchars(str_replace('{number}', (string) $number, $copy['js']['color_hex_aria']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                  <div class="swatch palette-editor-swatch" data-color-editor>
+                    <input class="palette-color-picker" type="color" data-color-picker aria-label="<?= htmlspecialchars(str_replace('{number}', (string) $number, $copy['js']['color_picker_aria']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+                    <input class="palette-color-hex" type="text" data-color-hex name="color<?= $number ?>" value="" maxlength="7" inputmode="text" autocomplete="off" aria-label="<?= htmlspecialchars(str_replace('{number}', (string) $number, $copy['js']['color_hex_aria']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
                   </div>
-                <?php endforeach; ?>
+                <?php endfor; ?>
               </div>
             </div>
           </div>
@@ -70,7 +69,6 @@ $frontendCopy = json_encode(
     </main>
   </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="js/owner-token.js" defer></script>
   <script src="js/shared.js" defer></script>
   <script src="js/create.js" defer></script>

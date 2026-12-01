@@ -1,0 +1,36 @@
+<?php
+declare(strict_types=1);
+
+$copy = require __DIR__ . '/includes/text.php';
+$htmlText = static fn (string $key): string => htmlspecialchars($copy['html'][$key], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+?>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eee9dc">
+  <title><?= $htmlText('about_page_title') ?></title>
+  <?php include __DIR__ . '/includes/theme-head.php'; ?>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="about-page">
+  <?php include __DIR__ . '/includes/site-header.php'; ?>
+
+  <div class="page-layout">
+    <main class="gallery about-gallery">
+      <article class="about-content">
+        <p class="eyebrow"><?= $htmlText('about_eyebrow') ?></p>
+        <h1><?= $htmlText('about_heading') ?></h1>
+        <p class="about-description"><?= $htmlText('about_description') ?></p>
+        <p class="about-credit"><?= $htmlText('about_credit') ?></p>
+      </article>
+    </main>
+  </div>
+
+  <script src="js/site-menu.js" defer></script>
+</body>
+</html>

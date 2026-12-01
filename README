@@ -1,0 +1,5 @@
+colōrēs
+
+1. put the project in `C:\xampp\htdocs\colores` and start apache and mysql in xampp.
+2. create a `colores` database in phpmyadmin and import `sql/schema.sql`.
+3. open `http://localhost/colores`.

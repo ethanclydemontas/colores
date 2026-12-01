@@ -1,0 +1,9 @@
+Twemoji Mozilla COLR font, v0.7.0
+Emoji artwork by Twemoji contributors, licensed under CC BY 4.0:
+https://creativecommons.org/licenses/by/4.0/
+
+Font source:
+https://github.com/mozilla/twemoji-colr/releases/tag/v0.7.0
+
+The WOFF2 font is converted from the upstream TTF. This site restricts its
+use to selected code points through CSS unicode-range.

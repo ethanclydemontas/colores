@@ -2,17 +2,18 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/db.php';
+$copy = require __DIR__ . '/../includes/text.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Allow: POST');
-    json_response(['error' => 'method not allowed'], 405);
+    json_response(['error' => $copy['api']['method_not_allowed']], 405);
 }
 
 $body = request_json();
-$id = valid_palette_id($body['id'] ?? null);
-$liked = $body['liked'] ?? null;
-if ($id === null || !is_bool($liked)) {
-    json_response(['error' => 'a valid id and liked value are required'], 400);
+$id = validate_input($body['id'] ?? null, 'id');
+$liked = validate_input($body['liked'] ?? null, 'boolean');
+if ($id === null || $liked === null) {
+    json_response(['error' => $copy['api']['invalid_like_request']], 400);
 }
 
 try {
@@ -21,18 +22,14 @@ try {
         : 'UPDATE palettes SET likes = GREATEST(likes - 1, 0) WHERE id = :id';
     $statement = db()->prepare($sql);
     $statement->execute([':id' => $id]);
-    if ($statement->rowCount() === 0) {
-        $exists = db()->prepare('SELECT likes FROM palettes WHERE id = :id');
-        $exists->execute([':id' => $id]);
-        $count = $exists->fetchColumn();
-        if ($count === false) {
-            json_response(['error' => 'palette not found'], 404);
-        }
-    }
     $count = db()->prepare('SELECT likes FROM palettes WHERE id = :id');
     $count->execute([':id' => $id]);
-    json_response(['likes' => (int) $count->fetchColumn()]);
+    $likes = $count->fetchColumn();
+    if ($likes === false) {
+        json_response(['error' => $copy['api']['palette_not_found']], 404);
+    }
+    json_response(['likes' => (int) $likes]);
 } catch (Throwable $error) {
     error_log($error->getMessage());
-    json_response(['error' => 'unable to update like'], 500);
+    json_response(['error' => $copy['api']['save_like_failed']], 500);
 }

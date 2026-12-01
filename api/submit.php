@@ -2,42 +2,49 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/db.php';
+$copy = require __DIR__ . '/../includes/text.php';
+require_once __DIR__ . '/../includes/colors.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Allow: POST');
-    json_response(['error' => 'method not allowed'], 405);
+    json_response(['error' => $copy['api']['method_not_allowed']], 405);
 }
 
 $body = request_json();
 $colors = $body['colors'] ?? null;
-$allowedTags = ['pastel', 'vintage', 'retro', 'neon', 'gold', 'light', 'dark', 'warm', 'cold', 'summer', 'fall', 'winter', 'spring', 'happy'];
+$ownerToken = validate_input($body['token'] ?? null, 'owner_token');
+$allowedTags = $copy['tags'];
+if ($ownerToken === null) {
+    json_response(['error' => $copy['api']['invalid_owner_token']], 400);
+}
 if (!is_array($colors) || count($colors) !== 4) {
-    json_response(['error' => 'please provide four colors'], 400);
+    json_response(['error' => $copy['api']['four_colors_required']], 400);
 }
 $colors = array_values($colors);
-if (array_filter($colors, static fn ($color): bool => !is_string($color)) !== []) {
-    json_response(['error' => 'each color must be a hex string'], 400);
+if (array_filter($colors, static fn ($color): bool => validate_input($color, 'string') === null) !== []) {
+    json_response(['error' => $copy['api']['color_hex_string_required']], 400);
 }
 $colors = array_map(static fn ($color): string => strtolower(trim((string) $color)), $colors);
 foreach ($colors as $color) {
     if (!preg_match('/^[a-f0-9]{6}$/', $color)) {
-        json_response(['error' => 'each color must be a six digit hex code'], 400);
+        json_response(['error' => $copy['api']['six_digit_hex_required']], 400);
     }
 }
 if (count(array_unique($colors)) !== 4) {
-    json_response(['error' => 'colors must be different'], 400);
+    json_response(['error' => $copy['api']['colors_must_differ']], 400);
 }
-$tags = $body['tags'] ?? [];
-if (!is_array($tags) || count($tags) > count($allowedTags)) {
-    json_response(['error' => 'invalid tags'], 400);
+$tags = validate_input($body['tags'] ?? [], 'string_list');
+if ($tags === null) {
+    json_response(['error' => $copy['api']['invalid_tags']], 400);
 }
-$tags = array_values($tags);
-if (array_filter($tags, static fn ($tag): bool => !is_string($tag)) !== []) {
-    json_response(['error' => 'invalid tags'], 400);
-}
-$tags = array_values(array_unique(array_map(static fn ($tag): string => strtolower(trim((string) $tag)), $tags)));
 if (array_diff($tags, $allowedTags) !== []) {
-    json_response(['error' => 'choose tags from the list'], 400);
+    json_response(['error' => $copy['api']['choose_tags_from_list']], 400);
+}
+if (count($tags) < 1) {
+    json_response(['error' => $copy['api']['mood_required']], 422);
+}
+if (count($tags) > 5) {
+    json_response(['error' => $copy['api']['mood_limit']], 422);
 }
 
 try {
@@ -63,12 +70,12 @@ try {
         $candidate = [$existing['c1'], $existing['c2'], $existing['c3'], $existing['c4']];
         sort($candidate);
         if ($candidate === $canonical) {
-            json_response(['error' => 'that palette is already on the wall'], 409);
+            json_response(['error' => $copy['api']['duplicate_palette']], 409);
         }
     }
 
     $insert = $database->prepare(
-        'INSERT INTO palettes (c1, c2, c3, c4, tags) VALUES (:c1, :c2, :c3, :c4, :tags)'
+        'INSERT INTO palettes (c1, c2, c3, c4, tags, colors, owner_hash) VALUES (:c1, :c2, :c3, :c4, :tags, :colors, :owner_hash)'
     );
     $insert->execute([
         ':c1' => $colors[0],
@@ -76,9 +83,11 @@ try {
         ':c3' => $colors[2],
         ':c4' => $colors[3],
         ':tags' => implode(',', $tags),
+        ':colors' => implode(',', palette_color_tags($colors)),
+        ':owner_hash' => hash('sha256', $ownerToken),
     ]);
     json_response(['id' => (int) $database->lastInsertId()], 201);
 } catch (Throwable $error) {
     error_log($error->getMessage());
-    json_response(['error' => 'unable to submit palette'], 500);
+    json_response(['error' => $copy['api']['submit_failed']], 500);
 }

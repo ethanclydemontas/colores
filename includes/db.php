@@ -41,10 +41,50 @@ function request_json(): array
     return is_array($body) ? $body : [];
 }
 
-function valid_palette_id(mixed $id): ?int
+function validate_input(mixed $value, string $type, array $options = []): mixed
 {
-    if (filter_var($id, FILTER_VALIDATE_INT) === false || (int) $id < 1) {
-        return null;
+    switch ($type) {
+        case 'id':
+            return filter_var($value, FILTER_VALIDATE_INT) !== false && (int) $value > 0
+                ? (int) $value
+                : null;
+        case 'integer':
+            $integer = filter_var($value, FILTER_VALIDATE_INT);
+            if ($integer === false) {
+                return null;
+            }
+            if (isset($options['min']) && $integer < $options['min']) {
+                return null;
+            }
+            if (isset($options['max']) && $integer > $options['max']) {
+                return null;
+            }
+            return $integer;
+        case 'string':
+            return is_string($value) ? $value : null;
+        case 'enum':
+            return is_string($value) && in_array($value, $options['values'], true) ? $value : null;
+        case 'boolean':
+            return is_bool($value) ? $value : null;
+        case 'owner_token':
+            return is_string($value)
+                && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $value)
+                    ? strtolower($value)
+                    : null;
+        case 'string_list':
+            if (!is_array($value)) {
+                return null;
+            }
+            foreach ($value as $item) {
+                if (!is_string($item)) {
+                    return null;
+                }
+            }
+            return array_values(array_unique(array_map(
+                static fn (string $item): string => strtolower(trim($item)),
+                $value
+            )));
+        default:
+            throw new InvalidArgumentException('unknown input validation type');
     }
-    return (int) $id;
 }

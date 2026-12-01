@@ -58,7 +58,7 @@ $frontendCopy = json_encode(
             <div class="selected-tags" id="selected-tags" role="group" aria-label="<?= $htmlText('selected_moods_aria') ?>"></div>
             <label class="tag-search-box">
               <span class="visually-hidden"><?= $htmlText('tag_search_aria') ?></span>
-              <span aria-hidden="true"><?= $htmlText('search_icon') ?></span>
+              <span class="emo" aria-hidden="true"><?= $htmlText('search_icon') ?></span>
               <input id="tag-search" type="search" placeholder="<?= $htmlText('tag_search_placeholder') ?>" autocomplete="off">
             </label>
             <div class="tag-suggestions" id="tag-suggestions" role="group" aria-label="<?= $htmlText('tag_suggestions_aria') ?>" hidden></div>

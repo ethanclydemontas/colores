@@ -75,7 +75,7 @@ return [
         'like_aria' => 'like palette',
         'unlike_aria' => 'unlike palette',
         'liked_symbol' => '❤️',
-        'unliked_symbol' => '🤍',
+        'unliked_symbol' => '🖤',
         'status_collection_empty' => 'your collection is waiting for its first color.',
         'status_search_empty' => 'nothing on this wall yet. try another search.',
         'status_loading' => 'bringing out the colors…',

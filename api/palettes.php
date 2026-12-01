@@ -144,13 +144,13 @@ try {
     }
 
     $where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
-    $statement = db()->prepare("SELECT id, c1, c2, c3, c4, tags, colors, owner_hash, likes, created_at FROM palettes {$where} ORDER BY {$order} LIMIT :limit OFFSET :offset");
-    foreach ($parameters as $key => $value) {
-        $statement->bindValue($key, $value, PDO::PARAM_STR);
-    }
-    $statement->bindValue(':limit', $limit, PDO::PARAM_INT);
-    $statement->bindValue(':offset', $offset, PDO::PARAM_INT);
-    $statement->execute();
+    $parameters[':limit'] = $limit;
+    $parameters[':offset'] = $offset;
+    $statement = db_execute(
+        "SELECT id, c1, c2, c3, c4, tags, colors, owner_hash, likes, created_at FROM palettes {$where} ORDER BY {$order} LIMIT :limit OFFSET :offset",
+        $parameters,
+        [':limit' => PDO::PARAM_INT, ':offset' => PDO::PARAM_INT]
+    );
     $palettes = $statement->fetchAll();
     foreach ($palettes as &$palette) {
         $palette['is_mine'] = $ownerHash !== null

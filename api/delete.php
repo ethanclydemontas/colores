@@ -17,8 +17,7 @@ if ($id === null || $ownerToken === null) {
 }
 
 try {
-    $statement = db()->prepare('DELETE FROM palettes WHERE id = :id AND owner_hash = :owner_hash');
-    $statement->execute([
+    $statement = db_execute('DELETE FROM palettes WHERE id = :id AND owner_hash = :owner_hash', [
         ':id' => $id,
         ':owner_hash' => hash('sha256', $ownerToken),
     ]);

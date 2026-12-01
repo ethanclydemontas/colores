@@ -20,10 +20,8 @@ try {
     $sql = $liked
         ? 'UPDATE palettes SET likes = likes + 1 WHERE id = :id'
         : 'UPDATE palettes SET likes = GREATEST(likes - 1, 0) WHERE id = :id';
-    $statement = db()->prepare($sql);
-    $statement->execute([':id' => $id]);
-    $count = db()->prepare('SELECT likes FROM palettes WHERE id = :id');
-    $count->execute([':id' => $id]);
+    db_execute($sql, [':id' => $id]);
+    $count = db_execute('SELECT likes FROM palettes WHERE id = :id', [':id' => $id]);
     $likes = $count->fetchColumn();
     if ($likes === false) {
         json_response(['error' => $copy['api']['palette_not_found']], 404);

@@ -60,10 +60,10 @@ try {
         }
         $colorPlaceholders[] = $column . ' IN (' . implode(',', $placeholders) . ')';
     }
-    $duplicateCheck = $database->prepare(
-        'SELECT c1, c2, c3, c4 FROM palettes WHERE ' . implode(' OR ', $colorPlaceholders)
+    $duplicateCheck = db_execute(
+        'SELECT c1, c2, c3, c4 FROM palettes WHERE ' . implode(' OR ', $colorPlaceholders),
+        $duplicateParameters
     );
-    $duplicateCheck->execute($duplicateParameters);
     $canonical = $colors;
     sort($canonical);
     foreach ($duplicateCheck->fetchAll() as $existing) {
@@ -74,18 +74,18 @@ try {
         }
     }
 
-    $insert = $database->prepare(
-        'INSERT INTO palettes (c1, c2, c3, c4, tags, colors, owner_hash) VALUES (:c1, :c2, :c3, :c4, :tags, :colors, :owner_hash)'
+    db_execute(
+        'INSERT INTO palettes (c1, c2, c3, c4, tags, colors, owner_hash) VALUES (:c1, :c2, :c3, :c4, :tags, :colors, :owner_hash)',
+        [
+            ':c1' => $colors[0],
+            ':c2' => $colors[1],
+            ':c3' => $colors[2],
+            ':c4' => $colors[3],
+            ':tags' => implode(',', $tags),
+            ':colors' => implode(',', palette_color_tags($colors)),
+            ':owner_hash' => hash('sha256', $ownerToken),
+        ]
     );
-    $insert->execute([
-        ':c1' => $colors[0],
-        ':c2' => $colors[1],
-        ':c3' => $colors[2],
-        ':c4' => $colors[3],
-        ':tags' => implode(',', $tags),
-        ':colors' => implode(',', palette_color_tags($colors)),
-        ':owner_hash' => hash('sha256', $ownerToken),
-    ]);
     json_response(['id' => (int) $database->lastInsertId()], 201);
 } catch (Throwable $error) {
     error_log($error->getMessage());

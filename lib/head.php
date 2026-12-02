@@ -21,6 +21,7 @@
   }
 
   applyTheme();
+  if (!('onpagereveal' in window)) root.classList.add('no-vt');
   const updateFromSystem = () => {
     if (!preference) applyTheme();
   };

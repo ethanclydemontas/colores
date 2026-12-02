@@ -199,4 +199,39 @@ window.colores = {
     };
   }
 };
+
+if (!('onpagereveal' in window)) {
+  const main = document.querySelector('main');
+  if (main) {
+    window.addEventListener('pageshow', () => {
+      main.style.opacity = '';
+      main.style.transition = '';
+    });
+
+    document.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+      const link = event.target.closest('a[href]');
+      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+      const duration = parseFloat(
+        window.getComputedStyle(document.documentElement).getPropertyValue('--motion-duration')
+      ) || 300;
+
+      event.preventDefault();
+      main.style.transition = 'opacity var(--motion-duration) var(--motion-ease)';
+      main.style.opacity = '0';
+      window.setTimeout(() => {
+        window.location.href = link.href;
+      }, duration);
+    });
+  }
+}
 })();

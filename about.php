@@ -33,6 +33,7 @@ $htmlText = static fn (string $key): string => htmlspecialchars($copy['html'][$k
 
   <?php include __DIR__ . '/lib/mobile-nav.php'; ?>
 
+  <script src="assets/js/helpers.js?v=<?= filemtime(__DIR__ . '/assets/js/helpers.js') ?>" defer></script>
   <script src="assets/js/menu.js?v=<?= filemtime(__DIR__ . '/assets/js/menu.js') ?>" defer></script>
   <script src="assets/js/mobile-nav.js?v=<?= filemtime(__DIR__ . '/assets/js/mobile-nav.js') ?>" defer></script>
 </body>

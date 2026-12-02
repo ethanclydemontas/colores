@@ -146,9 +146,9 @@ $formattedColors = array_map(static fn (string $color): string => '#' . strtoupp
 
   <?php include __DIR__ . '/lib/mobile-nav.php'; ?>
 
+  <script src="assets/js/helpers.js?v=<?= filemtime(__DIR__ . '/assets/js/helpers.js') ?>" defer></script>
   <?php if ($isFound): ?>
     <script src="assets/js/token.js" defer></script>
-    <script src="assets/js/helpers.js?v=<?= filemtime(__DIR__ . '/assets/js/helpers.js') ?>" defer></script>
     <script src="assets/js/palette.js?v=<?= filemtime(__DIR__ . '/assets/js/palette.js') ?>" defer></script>
   <?php endif; ?>
   <script src="assets/js/menu.js?v=<?= filemtime(__DIR__ . '/assets/js/menu.js') ?>" defer></script>

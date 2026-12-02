@@ -16,14 +16,14 @@ $frontendCopy = json_encode(
 <html lang="en" class="create-preset-pending">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#eee9dc">
   <title><?= $htmlText('create_page_title') ?></title>
   <?php include __DIR__ . '/lib/head.php'; ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/style.css?v=<?= filemtime(__DIR__ . '/assets/css/style.css') ?>">
 </head>
 <body class="create-page"<?= $prefillColors !== '' ? ' data-palette-colors="' . htmlspecialchars($prefillColors, ENT_QUOTES, 'UTF-8') . '"' : '' ?> data-frontend-copy="<?= htmlspecialchars($frontendCopy, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
   <?php include __DIR__ . '/lib/header.php'; ?>
@@ -73,9 +73,12 @@ $frontendCopy = json_encode(
     </main>
   </div>
 
+  <?php include __DIR__ . '/lib/mobile-nav.php'; ?>
+
   <script src="assets/js/token.js" defer></script>
-  <script src="assets/js/helpers.js" defer></script>
+  <script src="assets/js/helpers.js?v=<?= filemtime(__DIR__ . '/assets/js/helpers.js') ?>" defer></script>
   <script src="assets/js/create.js" defer></script>
-  <script src="assets/js/menu.js" defer></script>
+  <script src="assets/js/menu.js?v=<?= filemtime(__DIR__ . '/assets/js/menu.js') ?>" defer></script>
+  <script src="assets/js/mobile-nav.js?v=<?= filemtime(__DIR__ . '/assets/js/mobile-nav.js') ?>" defer></script>
 </body>
 </html>

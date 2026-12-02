@@ -10,14 +10,11 @@ $aboutIsActive = $currentPage === 'about.php';
   <div class="site-header-inner">
     <a class="wordmark" href="index.php" aria-label="<?= $htmlText('wordmark_aria') ?>"><?= $htmlText('wordmark_prefix') ?><span class="emo wordmark-emoji" aria-hidden="true">🎨</span><?= $htmlText('wordmark_suffix') ?><span class="wordmark-dot">.</span></a>
     <div class="header-actions">
-      <?php if ($currentPage === 'index.php'): ?>
-        <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="false"><?= $htmlText('sidebar_toggle') ?></button>
-      <?php endif; ?>
       <div class="site-menu-wrap">
         <button class="menu-toggle" id="menu-toggle" type="button" aria-label="<?= $htmlText('menu_label') ?>" aria-controls="site-menu" aria-expanded="false">
           <span class="emo" aria-hidden="true">🍔</span>
         </button>
-        <div class="site-menu" id="site-menu" aria-hidden="true">
+        <div class="site-menu" id="site-menu" aria-hidden="true" inert>
           <nav aria-label="<?= $htmlText('gallery_nav_aria') ?>">
             <div class="site-menu-group">
               <a class="site-menu-link<?= $wallIsActive ? ' active' : '' ?>" href="index.php"<?= $wallIsActive ? ' aria-current="page"' : '' ?>><?= $htmlText('menu_wall') ?></a>

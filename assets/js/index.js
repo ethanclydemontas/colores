@@ -2,7 +2,10 @@ const frontendCopy = JSON.parse(document.body.dataset.frontendCopy);
 const text = frontendCopy.js;
 const colorTags = frontendCopy.color_tags;
 const moodTags = frontendCopy.tags;
-const { fetchJson, render, debounce, formatHex, bandLabelColors, copyValue } = window.colores;
+const { fetchJson, debounce, formatHex, bandLabelColors, copyValue, findBandAtPoint, clearOnBands, animateFrame } = window.colores;
+const PAGE_SIZE = 12;
+const MAX_PAGE_SIZE = 48;
+const LAZY_ROOT_MARGIN = 250;
 
 function readCollection() {
   try {
@@ -25,6 +28,7 @@ const state = {
   controller: null,
   hasMore: true,
   palettes: [],
+  renderedCount: 0,
   ownerToken: undefined,
   ownerTokenWarningShown: false,
   error: '',
@@ -32,23 +36,23 @@ const state = {
 };
 
 const elements = {
-  sidebar: document.querySelector('#sidebar'),
-  sidebarToggle: document.querySelector('#sidebar-toggle'),
   gallery: document.querySelector('.gallery'),
   artworks: document.querySelector('#artworks'),
   statusMessage: document.querySelector('#status-message'),
   sentinel: document.querySelector('#wall-sentinel'),
   search: document.querySelector('#search'),
+  mobileSearch: document.querySelector('#mobile-search'),
+  mobileSearchForm: document.querySelector('.mobile-search-form'),
+  mobilePopular: document.querySelector('.mobile-nav [data-mobile-panel="period"]'),
   popularDropdown: document.querySelector('#popular-dropdown'),
   popularToggle: document.querySelector('#popular-toggle'),
-  periodOptions: document.querySelector('#period-options'),
-  tagList: document.querySelector('#tag-list'),
-  colorTagList: document.querySelector('#color-tag-list')
+  periodOptions: document.querySelector('#period-options')
 };
-const navLinks = [...elements.sidebar.querySelectorAll('.nav-link')];
+const navLinks = [...document.querySelectorAll('.directory .nav-link, .mobile-nav a[data-feed]')];
 const periodButtons = [...elements.periodOptions.querySelectorAll('[data-period]')];
-const tagChips = [...elements.tagList.querySelectorAll('[data-tag]')];
-const colorTagChips = [...elements.colorTagList.querySelectorAll('[data-color-tag]')];
+const tagChips = [...document.querySelectorAll('[data-tag]')];
+const colorTagChips = [...document.querySelectorAll('[data-color-tag]')];
+const searchInputs = [elements.search, elements.mobileSearch].filter(Boolean);
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => ({
@@ -109,8 +113,7 @@ function paletteMarkup(palette) {
   </article>`;
 }
 
-function renderPalettes() {
-  render(elements.artworks, state.palettes.map(paletteMarkup).join(''));
+function updateGalleryStatus() {
   if (state.error) {
     elements.statusMessage.textContent = state.error;
   } else if (state.palettes.length === 0 && !state.loading) {
@@ -133,10 +136,16 @@ function syncFilters() {
   elements.popularDropdown.classList.toggle('active', popularIsActive);
   elements.popularToggle.setAttribute('aria-expanded', String(popularIsActive));
   elements.periodOptions.hidden = !popularIsActive;
+  elements.mobilePopular.classList.toggle('active', popularIsActive);
+  if (popularIsActive) elements.mobilePopular.setAttribute('aria-current', 'page');
+  else elements.mobilePopular.removeAttribute('aria-current');
   periodButtons.forEach(button => {
     const active = button.dataset.period === state.period;
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll('.mobile-period-option').forEach(button => {
+    button.classList.toggle('active', button.dataset.period === state.period && popularIsActive);
   });
   tagChips.forEach(chip => {
     chip.classList.toggle('active', chip.dataset.tag === state.tag);
@@ -146,14 +155,81 @@ function syncFilters() {
   });
 }
 
+function visibleCardCount(extraHeight = 0) {
+  const styles = getComputedStyle(elements.artworks);
+  const columns = styles.gridTemplateColumns.split(/\s+/).length;
+  const gap = parseFloat(styles.columnGap) || 0;
+  const cardWidth = (elements.artworks.clientWidth - gap * (columns - 1)) / columns;
+  const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const controlHeight = rootFontSize * 1.8 + 2;
+  const plaquePadding = window.matchMedia('(max-width: 650px)').matches ? 7 : 9;
+  const plaqueHeight = controlHeight + plaquePadding;
+  const cardHeight = cardWidth * 1.25 + plaqueHeight;
+  const rowGap = parseFloat(styles.rowGap) || 0;
+  const visibleHeight = elements.gallery.scrollTop + elements.gallery.clientHeight + extraHeight;
+  const rows = Math.max(1, Math.ceil((visibleHeight + rowGap) / (cardHeight + rowGap)));
+  return rows * columns;
+}
+
+const frameObserver = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    frameObserver.unobserve(entry.target);
+    animateFrame(entry.target);
+  });
+}, { root: elements.gallery });
+
+function appendAvailablePalettes(extraHeight = 0) {
+  const targetCount = Math.min(state.palettes.length, visibleCardCount(extraHeight));
+  if (targetCount <= state.renderedCount) return 0;
+
+  const template = document.createElement('template');
+  template.innerHTML = state.palettes
+    .slice(state.renderedCount, targetCount)
+    .map(paletteMarkup)
+    .join('');
+  const cards = [...template.content.querySelectorAll('.artwork')];
+  cards.forEach(card => {
+    card.classList.add('waiting-frame');
+    card.inert = true;
+  });
+  elements.artworks.append(template.content);
+  state.renderedCount = targetCount;
+  cards.forEach(card => frameObserver.observe(card));
+  return cards.length;
+}
+
+function removePalette(id) {
+  const index = state.palettes.findIndex(item => Number(item.id) === Number(id));
+  if (index === -1) return;
+  const wasRendered = index < state.renderedCount;
+  if (wasRendered) {
+    const card = elements.artworks.querySelector(`[data-id="${Number(id)}"]`);
+    if (card) {
+      frameObserver.unobserve(card);
+      card.remove();
+    }
+    state.renderedCount -= 1;
+  }
+  state.palettes.splice(index, 1);
+  if (wasRendered) loadPalettes();
+}
+
 async function loadPalettes(reset = false) {
   if (state.loading && !reset) return;
   if (reset) {
     state.controller?.abort();
+    frameObserver.disconnect();
+    elements.artworks.replaceChildren();
     state.offset = 0;
     state.hasMore = true;
     state.palettes = [];
+    state.renderedCount = 0;
     state.error = '';
+  }
+  if (!reset) {
+    appendAvailablePalettes(LAZY_ROOT_MARGIN + 1);
+    if (state.renderedCount >= visibleCardCount(LAZY_ROOT_MARGIN + 1) || !state.hasMore) return;
   }
   if (!state.hasMore) return;
 
@@ -162,9 +238,12 @@ async function loadPalettes(reset = false) {
   const requestId = ++state.requestId;
   state.controller = new AbortController();
   if (state.palettes.length === 0) elements.statusMessage.textContent = text.status_loading;
+  const requestLimit = reset
+    ? Math.min(MAX_PAGE_SIZE, Math.max(PAGE_SIZE, visibleCardCount()))
+    : PAGE_SIZE;
   const parameters = new URLSearchParams({
     feed: state.feed,
-    limit: '12',
+    limit: String(requestLimit),
     offset: state.feed === 'random' ? '0' : String(state.offset)
   });
   if (state.feed === 'random' && state.palettes.length) {
@@ -185,13 +264,16 @@ async function loadPalettes(reset = false) {
     headers['Content-Type'] = 'application/json';
     request.body = JSON.stringify({ ids: [...state.liked], token });
   }
+  let requestSucceeded = false;
   try {
     const data = await fetchJson(`api/list.php?${parameters}`, request, text.load_error);
     if (requestId !== state.requestId) return;
+    requestSucceeded = true;
     const results = Array.isArray(data.palettes) ? data.palettes : [];
     state.palettes = reset ? results : state.palettes.concat(results);
     state.offset += results.length;
-    state.hasMore = results.length === 12;
+    state.hasMore = results.length === requestLimit;
+    appendAvailablePalettes(reset ? 0 : LAZY_ROOT_MARGIN + 1);
   } catch (error) {
     if (requestId === state.requestId && error.name !== 'AbortError') {
       state.error = error.message || text.status_load_error;
@@ -200,7 +282,11 @@ async function loadPalettes(reset = false) {
     if (requestId === state.requestId) {
       state.loading = false;
       state.controller = null;
-      renderPalettes();
+      updateGalleryStatus();
+      if (requestSucceeded) {
+        wallObserver.unobserve(elements.sentinel);
+        wallObserver.observe(elements.sentinel);
+      }
     }
   }
 }
@@ -210,6 +296,10 @@ function setFeed(feed) {
   syncFilters();
   loadPalettes(true);
 }
+
+elements.mobilePopular.addEventListener('click', () => {
+  if (state.feed !== 'popular') setFeed('popular');
+});
 
 async function toggleLike(palette, button) {
   const id = Number(palette.id);
@@ -237,16 +327,14 @@ async function toggleLike(palette, button) {
     const count = card?.querySelector('.like-count');
     if (count) count.textContent = palette.likes;
     if (state.feed === 'collection' && wasLiked && !palette.is_mine) {
-      state.palettes = state.palettes.filter(item => Number(item.id) !== id);
-      renderPalettes();
+      removePalette(id);
     }
   } catch {
     if (wasLiked) state.liked.add(id);
     else state.liked.delete(id);
     palette.likes = previousCount;
     saveCollection();
-    if (state.feed === 'collection') renderPalettes();
-    else if (button?.isConnected) {
+    if (button?.isConnected) {
       button.setAttribute('aria-label', wasLiked ? text.unlike_aria : text.like_aria);
       button.querySelector('.heart').classList.toggle('liked', wasLiked);
       const count = button.querySelector('.like-count');
@@ -274,19 +362,18 @@ async function deletePalette(palette, button) {
     state.controller = null;
     state.liked.delete(Number(palette.id));
     saveCollection();
-    state.palettes = state.palettes.filter(item => Number(item.id) !== Number(palette.id));
-    renderPalettes();
+    removePalette(palette.id);
   } catch (error) {
     button.disabled = false;
     elements.statusMessage.textContent = error.message || text.delete_error;
   }
 }
 
-elements.sidebar.addEventListener('click', event => {
-  const control = event.target.closest('.nav-link, [data-tag], [data-color-tag], [data-period]');
+document.addEventListener('click', event => {
+  const control = event.target.closest('.directory .nav-link, [data-tag], [data-color-tag], .period-option, .mobile-period-option');
   if (!control) return;
 
-  if (control.matches('.nav-link')) {
+  if (control.matches('.directory .nav-link')) {
     event.preventDefault();
     setFeed(control.dataset.feed);
   } else if (control.hasAttribute('data-tag')) {
@@ -307,11 +394,25 @@ elements.sidebar.addEventListener('click', event => {
   }
 });
 
-const searchPalettes = debounce(query => {
+function applySearch(query) {
   state.query = normalizeSearchQuery(query);
+  searchInputs.forEach(input => {
+    if (input.value !== query) input.value = query;
+  });
+  loadPalettes(true);
+}
+const searchPalettes = debounce((query, input) => {
+  state.query = normalizeSearchQuery(query);
+  searchInputs.forEach(searchInput => {
+    if (searchInput !== input) searchInput.value = query;
+  });
   loadPalettes(true);
 }, 250);
-elements.search.addEventListener('input', () => searchPalettes(elements.search.value));
+searchInputs.forEach(input => input.addEventListener('input', () => searchPalettes(input.value, input)));
+elements.mobileSearchForm.addEventListener('submit', event => {
+  event.preventDefault();
+  applySearch(elements.mobileSearch.value);
+});
 
 elements.artworks.addEventListener('click', event => {
   const card = event.target.closest('.artwork');
@@ -324,6 +425,25 @@ elements.artworks.addEventListener('click', event => {
       elements.statusMessage.textContent = error.message;
     });
     return;
+  }
+  if (window.matchMedia('(hover: none)').matches) {
+    const frame = event.target.closest('.art-frame');
+    if (frame) {
+      const band = findBandAtPoint(frame, event.clientX, event.clientY);
+      if (!band) {
+        clearOnBands(document);
+      } else {
+        const selected = frame.querySelector('.swatch.on');
+        if (selected === band) {
+          band.classList.remove('on');
+          return;
+        }
+        clearOnBands(document);
+        band.classList.add('on');
+        event.preventDefault();
+        return;
+      }
+    }
   }
   const likeButton = event.target.closest('.like-button');
   if (likeButton) {
@@ -338,9 +458,8 @@ elements.artworks.addEventListener('click', event => {
     return;
   }
 });
-elements.sidebarToggle.addEventListener('click', event => {
-  const isOpen = elements.sidebar.classList.toggle('open');
-  event.currentTarget.setAttribute('aria-expanded', String(isOpen));
+document.addEventListener('click', event => {
+  if (!event.target.closest('.swatch, .open')) clearOnBands(document);
 });
 const parameters = new URLSearchParams(window.location.search);
 if (['new', 'popular', 'random', 'collection'].includes(parameters.get('feed'))) {
@@ -352,12 +471,12 @@ if (['month', 'year', 'all'].includes(parameters.get('period'))) {
 if (moodTags.includes(parameters.get('tag'))) state.tag = parameters.get('tag');
 if (colorTags.includes(parameters.get('color_tag'))) state.colorTag = parameters.get('color_tag');
 state.query = normalizeSearchQuery(parameters.get('q') || '');
-elements.search.value = state.query;
+searchInputs.forEach(input => { input.value = state.query; });
 syncFilters();
 
 const wallObserver = new IntersectionObserver(entries => {
   if (entries.some(entry => entry.isIntersecting)) loadPalettes();
-}, { root: elements.gallery, rootMargin: '280px 0px' });
+}, { root: elements.gallery, rootMargin: `${LAZY_ROOT_MARGIN}px 0px` });
 wallObserver.observe(elements.sentinel);
 
 if (parameters.get('submitted') === '1') {

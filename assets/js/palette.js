@@ -1,6 +1,6 @@
 const frontendCopy = JSON.parse(document.body.dataset.frontendCopy);
 const text = frontendCopy.js;
-const { fetchJson, bandLabelColors, copyValue } = window.colores;
+const { fetchJson, bandLabelColors, copyValue, findBandAtPoint, clearOnBands, animateFrame } = window.colores;
 const paletteId = Number(document.body.dataset.paletteId);
 const colors = document.body.dataset.paletteColors.split(',');
 const elements = {
@@ -158,6 +158,23 @@ function copyPaletteValue(event) {
   });
 }
 
+elements.frame.addEventListener('click', event => {
+  if (!window.matchMedia('(hover: none)').matches || event.target.closest('.hex')) return;
+  const band = findBandAtPoint(elements.frame, event.clientX, event.clientY);
+  if (!band) {
+    clearOnBands(elements.frame);
+    return;
+  }
+  const wasSelected = band.classList.contains('on');
+  clearOnBands(elements.frame);
+  band.classList.toggle('on', !wasSelected);
+  event.preventDefault();
+});
+
+document.addEventListener('click', event => {
+  if (!event.target.closest('.swatch')) clearOnBands(elements.frame);
+});
+
 elements.likeButton.addEventListener('click', toggleLike);
 elements.deleteButton.addEventListener('click', deletePalette);
 elements.download.addEventListener('click', downloadImage);
@@ -165,4 +182,5 @@ document.querySelector('.palette-page').addEventListener('click', copyPaletteVal
 
 updateLikeButton();
 setBandLabelColors();
+animateFrame(elements.frame.closest('.palette-frame'));
 checkOwnership();

@@ -1,9 +1,10 @@
 const frontendCopy = JSON.parse(document.body.dataset.frontendCopy);
 const text = frontendCopy.js;
 const tags = frontendCopy.tags;
-const { fetchJson, render, formatHex, toneOnToneColor } = window.colores;
+const { fetchJson, render, formatHex, toneOnToneColor, animateFrame } = window.colores;
 const PALETTE_PRESETS = [
-  ['5C913B', '3B88C3', 'DD2E44', 'FFCC4D']
+  ['5C913B', '3B88C3', 'DD2E44', 'FFCC4D'],
+  ['E8B4BC', 'F2D5A0', 'B7C9A8', '829C9B']
 ];
 const selectedTags = new Set();
 const elements = {
@@ -154,3 +155,4 @@ colorInputs.forEach((input, index) => {
 updateColorSwatches();
 renderTags();
 document.documentElement.classList.remove('create-preset-pending');
+animateFrame(document.querySelector('.create-artwork'));

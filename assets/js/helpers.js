@@ -143,11 +143,40 @@ function fallbackCopy(value) {
   if (!copied) throw new Error('unable to copy value');
 }
 
+function findBandAtPoint(frame, x, y) {
+  return [...frame.querySelectorAll('.swatch')].find(swatch => {
+    const bounds = swatch.getBoundingClientRect();
+    return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+  }) || null;
+}
+
+function clearOnBands(container = document) {
+  container.querySelectorAll('.swatch.on').forEach(swatch => swatch.classList.remove('on'));
+}
+
+function animateFrame(frame) {
+  if (!frame) return;
+  frame.classList.remove('waiting-frame');
+  frame.inert = false;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  frame.classList.add('in');
+  const finish = () => {
+    frame.classList.remove('in');
+    frame.removeEventListener('animationend', finish);
+    frame.removeEventListener('animationcancel', finish);
+  };
+  frame.addEventListener('animationend', finish);
+  frame.addEventListener('animationcancel', finish);
+}
+
 window.colores = {
   formatHex,
   toneOnToneColor,
   bandLabelColors,
   copyValue,
+  findBandAtPoint,
+  clearOnBands,
+  animateFrame,
   async fetchJson(url, options, fallbackMessage) {
     const response = await fetch(url, options);
     const contentType = response.headers.get('content-type') || '';

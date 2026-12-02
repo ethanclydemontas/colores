@@ -1,35 +1,47 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/includes/palettes.php';
-$copy = require __DIR__ . '/includes/text.php';
+require_once __DIR__ . '/lib/palettes.php';
+$copy = require __DIR__ . '/lib/text.php';
 $htmlText = static fn (string $key): string => htmlspecialchars($copy['html'][$key], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $paletteCode = $_GET['p'] ?? '';
+if (!is_string($paletteCode)) {
+    header('Location: index.php', true, 302);
+    exit;
+}
+$paletteCode = strtolower($paletteCode);
+if (!preg_match('/^[0-9a-f]{24}$/D', $paletteCode)) {
+    header('Location: index.php', true, 302);
+    exit;
+}
 $palette = null;
 $loadFailed = false;
 
-if (is_string($paletteCode) && preg_match('/^[0-9a-f]{24}$/D', $paletteCode)) {
-    try {
-        $rows = select_palette_rows(
-            'WHERE c1 = :c1 AND c2 = :c2 AND c3 = :c3 AND c4 = :c4',
-            [
-                ':c1' => substr($paletteCode, 0, 6),
-                ':c2' => substr($paletteCode, 6, 6),
-                ':c3' => substr($paletteCode, 12, 6),
-                ':c4' => substr($paletteCode, 18, 6),
-            ],
-            'id ASC',
-            1
-        );
-        $palette = $rows[0] ?? null;
-        if (is_array($palette)) {
-            $palette['age'] = format_palette_age((int) $palette['age_s']);
-            unset($palette['age_s']);
-        }
-    } catch (Throwable $error) {
-        error_log($error->getMessage());
-        $loadFailed = true;
+try {
+    $rows = select_palette_rows(
+        'WHERE c1 = :c1 AND c2 = :c2 AND c3 = :c3 AND c4 = :c4',
+        [
+            ':c1' => substr($paletteCode, 0, 6),
+            ':c2' => substr($paletteCode, 6, 6),
+            ':c3' => substr($paletteCode, 12, 6),
+            ':c4' => substr($paletteCode, 18, 6),
+        ],
+        'id ASC',
+        1
+    );
+    $palette = $rows[0] ?? null;
+    if (is_array($palette)) {
+        $palette['age'] = format_palette_age((int) $palette['age_s']);
+        unset($palette['age_s']);
     }
+} catch (Throwable $error) {
+    error_log($error->getMessage());
+    $loadFailed = true;
+}
+
+if (!$loadFailed && !is_array($palette)) {
+    header('Location: create.php?p=' . $paletteCode, true, 302);
+    exit;
 }
 
 $isFound = is_array($palette);
@@ -46,6 +58,13 @@ $frontendCopy = json_encode(
 $colors = $isFound
     ? [(string) $palette['c1'], (string) $palette['c2'], (string) $palette['c3'], (string) $palette['c4']]
     : [];
+$paletteTags = $isFound
+    ? array_values(array_filter(array_map('trim', explode(',', (string) $palette['colors']))))
+    : [];
+$paletteTags = array_merge(
+    $paletteTags,
+    $isFound ? array_values(array_filter(array_map('trim', explode(',', (string) $palette['tags'])))) : []
+);
 $formattedColors = array_map(static fn (string $color): string => '#' . strtoupper($color), $colors);
 ?>
 <!doctype html>
@@ -55,14 +74,14 @@ $formattedColors = array_map(static fn (string $color): string => '#' . strtoupp
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#eee9dc">
   <title><?= htmlspecialchars($pageTitle, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></title>
-  <?php include __DIR__ . '/includes/theme-head.php'; ?>
+  <?php include __DIR__ . '/lib/head.php'; ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body class="palette-page"<?= $isFound ? ' data-palette-id="' . (int) $palette['id'] . '" data-palette-colors="' . htmlspecialchars(implode(',', $colors), ENT_QUOTES, 'UTF-8') . '"' : '' ?> data-frontend-copy="<?= htmlspecialchars($frontendCopy, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
-  <?php include __DIR__ . '/includes/site-header.php'; ?>
+  <?php include __DIR__ . '/lib/header.php'; ?>
 
   <div class="page-layout">
     <main class="gallery palette-gallery">
@@ -71,7 +90,9 @@ $formattedColors = array_map(static fn (string $color): string => '#' . strtoupp
           <div>
             <p class="eyebrow"><?= $htmlText('palette_eyebrow') ?></p>
             <h1><?= htmlspecialchars(str_replace('{id}', (string) $palette['id'], $copy['html']['palette_heading']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></h1>
-            <p class="gallery-subtitle"><?= htmlspecialchars($palette['age'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
+            <?php if ($paletteTags !== []): ?>
+              <p class="gallery-subtitle"><?= htmlspecialchars(implode(' · ', $paletteTags), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></p>
+            <?php endif; ?>
           </div>
         </section>
 
@@ -89,7 +110,7 @@ $formattedColors = array_map(static fn (string $color): string => '#' . strtoupp
           </div>
           <div class="plaque">
             <div class="plaque-actions">
-              <button class="like-button" type="button" aria-label="<?= $htmlText('like_palette_aria') ?>"><span class="heart emo" aria-hidden="true"><?= htmlspecialchars($copy['js']['unliked_symbol'], ENT_QUOTES, 'UTF-8') ?></span><span class="like-count"><?= (int) $palette['likes'] ?></span></button>
+              <button class="like-button" type="button" aria-label="<?= $htmlText('like_palette_aria') ?>"><span class="heart emo" aria-hidden="true"></span><span class="like-count"><?= (int) $palette['likes'] ?></span></button>
               <button class="delete-button" type="button" aria-label="<?= htmlspecialchars($copy['js']['delete_palette_aria'], ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($copy['js']['delete_palette_aria'], ENT_QUOTES, 'UTF-8') ?>" hidden><span class="emo" aria-hidden="true">🗑️</span></button>
               <button class="like-button" id="download-image" type="button"><?= $htmlText('image_button') ?></button>
               <button class="like-button" id="copy-link" type="button" aria-live="polite"><?= $htmlText('link_button') ?></button>
@@ -124,10 +145,10 @@ $formattedColors = array_map(static fn (string $color): string => '#' . strtoupp
   </div>
 
   <?php if ($isFound): ?>
-    <script src="js/owner-token.js" defer></script>
-    <script src="js/shared.js" defer></script>
-    <script src="js/palette.js" defer></script>
+    <script src="assets/js/token.js" defer></script>
+    <script src="assets/js/helpers.js" defer></script>
+    <script src="assets/js/palette.js" defer></script>
   <?php endif; ?>
-  <script src="js/site-menu.js" defer></script>
+  <script src="assets/js/menu.js" defer></script>
 </body>
 </html>

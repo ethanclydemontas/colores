@@ -3,7 +3,7 @@ const text = frontendCopy.js;
 const tags = frontendCopy.tags;
 const { fetchJson, render, formatHex, toneOnToneColor } = window.colores;
 const PALETTE_PRESETS = [
-  ['5C913B', '3B88C3', 'DD2E44', 'FFCC4D'],
+  ['5C913B', '3B88C3', 'DD2E44', 'FFCC4D']
 ];
 const selectedTags = new Set();
 const elements = {
@@ -144,7 +144,10 @@ elements.form.addEventListener('submit', async event => {
   }
 });
 
-const initialPalette = PALETTE_PRESETS[Math.floor(Math.random() * PALETTE_PRESETS.length)];
+const requestedPalette = document.body.dataset.paletteColors;
+const initialPalette = requestedPalette
+  ? Array.from({ length: 4 }, (_, index) => requestedPalette.slice(index * 6, (index + 1) * 6).toUpperCase())
+  : PALETTE_PRESETS[Math.floor(Math.random() * PALETTE_PRESETS.length)];
 colorInputs.forEach((input, index) => {
   input.value = formatHex(initialPalette[index]);
 });

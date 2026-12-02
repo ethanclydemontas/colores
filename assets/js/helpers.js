@@ -95,7 +95,8 @@ function bandLabelColors(value) {
   return { chip: channelsToHex(chip), on: channelsToHex(text) };
 }
 
-async function copyValue(button, value, copiedLabel) {
+async function copyValue(button, value, copiedLabel, activationEvent) {
+  const blurAfterCopy = activationEvent?.detail > 0;
   const existingFeedback = copyFeedback.get(button);
   const copyText = existingFeedback ? existingFeedback.value : value;
   if (navigator.clipboard?.writeText) {
@@ -124,6 +125,7 @@ async function copyValue(button, value, copiedLabel) {
     button.style.minWidth = '';
     button.classList.remove('copied');
     copyFeedback.delete(button);
+    if (blurAfterCopy) button.blur();
   }, 1200);
   copyFeedback.set(button, feedback);
 }

@@ -35,13 +35,14 @@ let likes = Number(elements.count.textContent);
 
 function updateLikeButton() {
   elements.likeButton.setAttribute('aria-label', liked ? text.unlike_aria : text.like_aria);
-  elements.likeButton.querySelector('.heart').textContent = liked ? text.liked_symbol : text.unliked_symbol;
+  elements.likeButton.querySelector('.heart').classList.toggle('liked', liked);
   elements.count.textContent = String(likes);
 }
 
 function setBandLabelColors() {
   elements.frame.querySelectorAll('.swatch').forEach((swatch, index) => {
     const labelColors = bandLabelColors(colors[index]);
+    swatch.style.setProperty('--c', `#${colors[index]}`);
     swatch.style.setProperty('--chip', labelColors.chip);
     swatch.style.setProperty('--on', labelColors.on);
   });
@@ -54,7 +55,7 @@ function setMessage(message = '') {
 async function checkOwnership() {
   try {
     const token = window.coloresOwnerToken(text);
-    const data = await fetchJson('api/ownership.php', {
+    const data = await fetchJson('api/check.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: paletteId, token })
@@ -152,7 +153,7 @@ function copyPaletteValue(event) {
   const button = event.target.closest('.copy-value, #copy-link');
   if (!button) return;
   const value = button === elements.copyLink ? window.location.href : button.textContent;
-  copyValue(button, value, text.copied).then(setMessage.bind(null, '')).catch(error => {
+  copyValue(button, value, text.copied, event).then(setMessage.bind(null, '')).catch(error => {
     setMessage(error.message);
   });
 }

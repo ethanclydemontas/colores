@@ -17,7 +17,7 @@ $aboutIsActive = $currentPage === 'about.php';
         <button class="menu-toggle" id="menu-toggle" type="button" aria-label="<?= $htmlText('menu_label') ?>" aria-controls="site-menu" aria-expanded="false">
           <span class="emo" aria-hidden="true">🍔</span>
         </button>
-        <div class="site-menu" id="site-menu" hidden>
+        <div class="site-menu" id="site-menu" aria-hidden="true">
           <nav aria-label="<?= $htmlText('gallery_nav_aria') ?>">
             <div class="site-menu-group">
               <a class="site-menu-link<?= $wallIsActive ? ' active' : '' ?>" href="index.php"<?= $wallIsActive ? ' aria-current="page"' : '' ?>><?= $htmlText('menu_wall') ?></a>

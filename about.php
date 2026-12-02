@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$copy = require __DIR__ . '/includes/text.php';
+$copy = require __DIR__ . '/lib/text.php';
 $htmlText = static fn (string $key): string => htmlspecialchars($copy['html'][$key], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
 <!doctype html>
@@ -11,14 +11,14 @@ $htmlText = static fn (string $key): string => htmlspecialchars($copy['html'][$k
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#eee9dc">
   <title><?= $htmlText('about_page_title') ?></title>
-  <?php include __DIR__ . '/includes/theme-head.php'; ?>
+  <?php include __DIR__ . '/lib/head.php'; ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body class="about-page">
-  <?php include __DIR__ . '/includes/site-header.php'; ?>
+  <?php include __DIR__ . '/lib/header.php'; ?>
 
   <div class="page-layout">
     <main class="gallery about-gallery">
@@ -31,6 +31,6 @@ $htmlText = static fn (string $key): string => htmlspecialchars($copy['html'][$k
     </main>
   </div>
 
-  <script src="js/site-menu.js" defer></script>
+  <script src="assets/js/menu.js" defer></script>
 </body>
 </html>

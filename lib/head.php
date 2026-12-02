@@ -1,4 +1,4 @@
-<link rel="preload" href="fonts/Twemoji.Mozilla.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/twemoji.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 (() => {
   const root = document.documentElement;

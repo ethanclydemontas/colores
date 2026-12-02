@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../includes/palettes.php';
-$copy = require __DIR__ . '/../includes/text.php';
+require_once __DIR__ . '/../lib/palettes.php';
+$copy = require __DIR__ . '/../lib/text.php';
 
 try {
     $feed = validate_input($_GET['feed'] ?? 'new', 'enum', [

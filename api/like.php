@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../includes/db.php';
-$copy = require __DIR__ . '/../includes/text.php';
+require_once __DIR__ . '/../lib/db.php';
+$copy = require __DIR__ . '/../lib/text.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Allow: POST');

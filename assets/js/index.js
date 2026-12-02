@@ -89,7 +89,7 @@ function paletteMarkup(palette) {
   const swatches = colors.map(color => {
     const formatted = formatHex(color);
     const labelColors = bandLabelColors(color);
-    return `<div class="swatch" data-color="${escapeHtml(color)}" style="background:#${escapeHtml(color)};--chip:${labelColors.chip};--on:${labelColors.on}"><button class="hex copy-value" type="button" aria-live="polite" aria-label="${escapeHtml(text.copy_color_aria.replace('{color}', formatted))}">${escapeHtml(formatted)}</button></div>`;
+    return `<div class="swatch" data-color="${escapeHtml(color)}" style="background:#${escapeHtml(color)};--c:#${escapeHtml(color)};--chip:${labelColors.chip};--on:${labelColors.on}"><button class="hex copy-value" type="button" aria-live="polite" aria-label="${escapeHtml(text.copy_color_aria.replace('{color}', formatted))}">${escapeHtml(formatted)}</button></div>`;
   }
   ).join('');
   const deleteButton = palette.is_mine
@@ -101,7 +101,7 @@ function paletteMarkup(palette) {
     <div class="art-frame palette-art-frame"><div class="mat"><div class="swatches">${swatches}</div></div><a class="open" href="palette.php?p=${paletteCode}" aria-label="open palette no. ${escapeHtml(palette.id)}"></a></div>
     <div class="plaque">
       <div class="plaque-actions">
-        <button class="like-button" type="button" aria-label="${liked ? text.unlike_aria : text.like_aria}"><span class="heart emo" aria-hidden="true">${liked ? text.liked_symbol : text.unliked_symbol}</span><span class="like-count">${escapeHtml(palette.likes)}</span></button>
+        <button class="like-button" type="button" aria-label="${liked ? text.unlike_aria : text.like_aria}"><span class="heart emo${liked ? ' liked' : ''}" aria-hidden="true"></span><span class="like-count">${escapeHtml(palette.likes)}</span></button>
         ${deleteButton}
       </div>
       <span class="plaque-meta">${escapeHtml(palette.age)}</span>
@@ -186,7 +186,7 @@ async function loadPalettes(reset = false) {
     request.body = JSON.stringify({ ids: [...state.liked], token });
   }
   try {
-    const data = await fetchJson(`api/palettes.php?${parameters}`, request, text.load_error);
+    const data = await fetchJson(`api/list.php?${parameters}`, request, text.load_error);
     if (requestId !== state.requestId) return;
     const results = Array.isArray(data.palettes) ? data.palettes : [];
     state.palettes = reset ? results : state.palettes.concat(results);
@@ -222,7 +222,7 @@ async function toggleLike(palette, button) {
   saveCollection();
   if (button) {
     button.setAttribute('aria-label', wasLiked ? text.like_aria : text.unlike_aria);
-    button.querySelector('.heart').textContent = wasLiked ? text.unliked_symbol : text.liked_symbol;
+    button.querySelector('.heart').classList.toggle('liked', !wasLiked);
     const count = button.querySelector('.like-count');
     if (count) count.textContent = newCount;
   }
@@ -248,7 +248,7 @@ async function toggleLike(palette, button) {
     if (state.feed === 'collection') renderPalettes();
     else if (button?.isConnected) {
       button.setAttribute('aria-label', wasLiked ? text.unlike_aria : text.like_aria);
-      button.querySelector('.heart').textContent = wasLiked ? text.liked_symbol : text.unliked_symbol;
+      button.querySelector('.heart').classList.toggle('liked', wasLiked);
       const count = button.querySelector('.like-count');
       if (count) count.textContent = previousCount;
     }
@@ -320,7 +320,7 @@ elements.artworks.addEventListener('click', event => {
   if (!palette) return;
   const hexButton = event.target.closest('.hex');
   if (hexButton) {
-    copyValue(hexButton, hexButton.textContent, text.copied).catch(error => {
+    copyValue(hexButton, hexButton.textContent, text.copied, event).catch(error => {
       elements.statusMessage.textContent = error.message;
     });
     return;

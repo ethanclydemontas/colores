@@ -101,11 +101,11 @@ function install_database_once(): void
     $installer = open_database_connection(false);
     $installer->exec("CREATE DATABASE IF NOT EXISTS {$databaseIdentifier} CHARACTER SET utf8mb4");
     $installer->exec("USE {$databaseIdentifier}");
-    execute_sql_file($installer, __DIR__ . '/../sql/schema.sql');
+    execute_sql_file($installer, __DIR__ . '/../db/schema.sql');
 
     $paletteCount = (int) $installer->query('SELECT COUNT(*) FROM palettes')->fetchColumn();
     if ($paletteCount === 0) {
-        execute_sql_file($installer, __DIR__ . '/../sql/seed.sql');
+        execute_sql_file($installer, __DIR__ . '/../db/seed.sql');
     }
 }
 

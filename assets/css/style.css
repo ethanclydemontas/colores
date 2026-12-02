@@ -1,33 +1,3 @@
-@property --wall-highlight {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgba(255,255,255,.82);
-}
-
-@property --wall-grain {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: rgba(135,116,82,.022);
-}
-
-@property --frame-wood-start {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #70553b;
-}
-
-@property --frame-wood-mid {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #392d23;
-}
-
-@property --frame-wood-end {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: #69513a;
-}
-
 @font-face {
   font-family: "Twemoji";
   src: url("../fonts/twemoji.woff2") format("woff2");
@@ -191,16 +161,6 @@ body {
   text-transform: lowercase;
 }
 
-:root.theme-transitions {
-  transition:
-    background-color var(--theme-dur) var(--theme-ease),
-    --wall-highlight var(--theme-dur) var(--theme-ease),
-    --wall-grain var(--theme-dur) var(--theme-ease),
-    --frame-wood-start var(--theme-dur) var(--theme-ease),
-    --frame-wood-mid var(--theme-dur) var(--theme-ease),
-    --frame-wood-end var(--theme-dur) var(--theme-ease);
-}
-
 :root.theme-transitions body,
 :root.theme-transitions .site-header,
 :root.theme-transitions .mobile-nav,
@@ -216,9 +176,25 @@ body {
 :root.theme-transitions .about-page .page-layout,
 :root.theme-transitions .art-frame,
 :root.theme-transitions .mat {
-  transition: background-color var(--theme-dur) var(--theme-ease);
+  transition:
+    background-color var(--theme-dur) var(--theme-ease),
+    border-color var(--theme-dur) var(--theme-ease),
+    color var(--theme-dur) var(--theme-ease);
 }
 
+:root.theme-transitions .wordmark,
+:root.theme-transitions .wordmark-dot,
+:root.theme-transitions .eyebrow,
+:root.theme-transitions .nav-link,
+:root.theme-transitions .popular-dropdown,
+:root.theme-transitions .period-option,
+:root.theme-transitions .tag-chip,
+:root.theme-transitions .search-box,
+:root.theme-transitions .search-box input,
+:root.theme-transitions .site-menu-link,
+:root.theme-transitions .site-menu-theme span:last-child,
+:root.theme-transitions .site-menu-divider,
+:root.theme-transitions .site-menu-credit,
 :root.theme-transitions .mobile-nav-item,
 :root.theme-transitions .mobile-period-option,
 :root.theme-transitions .mobile-search-submit {
@@ -231,6 +207,8 @@ body {
 :root.theme-transitions .site-menu {
   transition:
     background-color var(--theme-dur) var(--theme-ease),
+    border-color var(--theme-dur) var(--theme-ease),
+    color var(--theme-dur) var(--theme-ease),
     opacity var(--motion-duration) var(--motion-ease),
     transform var(--motion-duration) var(--motion-ease);
 }

@@ -1,8 +1,6 @@
 <?php
 $currentPage = basename($_SERVER['SCRIPT_NAME'] ?? '');
-$currentFeed = $_GET['feed'] ?? 'new';
-$wallIsActive = $currentPage === 'index.php' && $currentFeed !== 'collection';
-$collectionIsActive = $currentPage === 'index.php' && $currentFeed === 'collection';
+$wallIsActive = $currentPage === 'index.php';
 $createIsActive = $currentPage === 'create.php';
 $aboutIsActive = $currentPage === 'about.php';
 ?>
@@ -18,7 +16,6 @@ $aboutIsActive = $currentPage === 'about.php';
           <nav aria-label="<?= $htmlText('gallery_nav_aria') ?>">
             <div class="site-menu-group">
               <a class="site-menu-link<?= $wallIsActive ? ' active' : '' ?>" href="index.php"<?= $wallIsActive ? ' aria-current="page"' : '' ?>><?= $htmlText('menu_wall') ?></a>
-              <a class="site-menu-link<?= $collectionIsActive ? ' active' : '' ?>" href="index.php?feed=collection"<?= $collectionIsActive ? ' aria-current="page"' : '' ?>><?= $htmlText('menu_collection') ?></a>
               <a class="site-menu-link<?= $createIsActive ? ' active' : '' ?>" href="create.php"<?= $createIsActive ? ' aria-current="page"' : '' ?>><?= $htmlText('menu_create') ?></a>
             </div>
             <hr class="site-menu-divider">

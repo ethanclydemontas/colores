@@ -1,6 +1,13 @@
 <?php
 $copy = require __DIR__ . '/lib/text.php';
 $htmlText = static fn (string $key): string => htmlspecialchars($copy['html'][$key], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$currentFeed = $_GET['feed'] ?? 'new';
+$feedTitles = [
+    'popular' => $copy['html']['feed_popular'] . ' — colores',
+    'random' => $copy['html']['feed_random'] . ' — colores',
+    'collection' => $copy['html']['feed_collection'] . ' — colores',
+];
+$documentTitle = $feedTitles[$currentFeed] ?? $copy['html']['document_title'];
 $frontendCopy = json_encode(
     ['tags' => $copy['tags'], 'color_tags' => $copy['color_tags'], 'js' => $copy['js'], 'html' => $copy['html']],
     JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR
@@ -12,7 +19,7 @@ $frontendCopy = json_encode(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#eee9dc">
-  <title><?= $htmlText('document_title') ?></title>
+  <title><?= htmlspecialchars($documentTitle, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></title>
   <?php include __DIR__ . '/lib/head.php'; ?>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

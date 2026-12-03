@@ -1,5 +1,6 @@
 const frontendCopy = JSON.parse(document.body.dataset.frontendCopy);
 const text = frontendCopy.js;
+const htmlText = frontendCopy.html;
 const colorTags = frontendCopy.color_tags;
 const moodTags = frontendCopy.tags;
 const { fetchJson, debounce, formatHex, bandLabelColors, copyValue, findBandAtPoint, clearOnBands, animateFrame } = window.colores;
@@ -125,6 +126,23 @@ function updateGalleryStatus() {
   }
 }
 
+function syncUrl(replace = false) {
+  const params = new URLSearchParams();
+  if (state.feed !== 'new') params.set('feed', state.feed);
+  if (state.feed === 'popular') params.set('period', state.period);
+  if (state.tag) params.set('tag', state.tag);
+  if (state.colorTag) params.set('color_tag', state.colorTag);
+  if (state.query) params.set('q', state.query);
+
+  const queryString = params.toString();
+  const nextUrl = queryString ? `index.php?${queryString}` : 'index.php';
+  const currentFile = window.location.pathname.split('/').pop() || 'index.php';
+  const currentUrl = `${currentFile}${window.location.search}`;
+  if (nextUrl !== currentUrl) {
+    window.history[replace ? 'replaceState' : 'pushState'](null, '', nextUrl);
+  }
+}
+
 function syncFilters() {
   navLinks.forEach(link => {
     const active = link.dataset.feed === state.feed;
@@ -135,7 +153,7 @@ function syncFilters() {
   const popularIsActive = state.feed === 'popular';
   elements.popularDropdown.classList.toggle('active', popularIsActive);
   elements.popularToggle.setAttribute('aria-expanded', String(popularIsActive));
-  elements.periodOptions.hidden = !popularIsActive;
+  elements.periodOptions.inert = !popularIsActive;
   elements.mobilePopular.classList.toggle('active', popularIsActive);
   if (popularIsActive) elements.mobilePopular.setAttribute('aria-current', 'page');
   else elements.mobilePopular.removeAttribute('aria-current');
@@ -153,6 +171,13 @@ function syncFilters() {
   colorTagChips.forEach(chip => {
     chip.classList.toggle('active', chip.dataset.colorTag === state.colorTag);
   });
+
+  const feedTitles = {
+    popular: `${htmlText.feed_popular} — colores`,
+    random: `${htmlText.feed_random} — colores`,
+    collection: `${htmlText.feed_collection} — colores`
+  };
+  document.title = feedTitles[state.feed] || htmlText.document_title;
 }
 
 function visibleCardCount(extraHeight = 0) {
@@ -291,9 +316,10 @@ async function loadPalettes(reset = false) {
   }
 }
 
-function setFeed(feed) {
+function setFeed(feed, { updateUrl = true } = {}) {
   state.feed = feed;
   syncFilters();
+  if (updateUrl) syncUrl();
   loadPalettes(true);
 }
 
@@ -370,26 +396,30 @@ async function deletePalette(palette, button) {
 }
 
 document.addEventListener('click', event => {
-  const control = event.target.closest('.directory .nav-link, [data-tag], [data-color-tag], .period-option, .mobile-period-option');
+  const control = event.target.closest('.directory .nav-link, .mobile-nav a[data-feed], [data-tag], [data-color-tag], .period-option, .mobile-period-option');
   if (!control) return;
 
-  if (control.matches('.directory .nav-link')) {
+  if (control.matches('.directory .nav-link, .mobile-nav a[data-feed]')) {
     event.preventDefault();
     setFeed(control.dataset.feed);
   } else if (control.hasAttribute('data-tag')) {
     event.preventDefault();
     state.tag = state.tag === control.dataset.tag ? '' : control.dataset.tag;
     syncFilters();
+    syncUrl();
     loadPalettes(true);
   } else if (control.hasAttribute('data-color-tag')) {
     event.preventDefault();
     state.colorTag = state.colorTag === control.dataset.colorTag ? '' : control.dataset.colorTag;
     syncFilters();
+    syncUrl();
     loadPalettes(true);
   } else {
+    event.preventDefault();
     state.feed = 'popular';
     state.period = control.dataset.period;
     syncFilters();
+    syncUrl();
     loadPalettes(true);
   }
 });
@@ -399,6 +429,7 @@ function applySearch(query) {
   searchInputs.forEach(input => {
     if (input.value !== query) input.value = query;
   });
+  syncUrl();
   loadPalettes(true);
 }
 const searchPalettes = debounce((query, input) => {
@@ -406,6 +437,7 @@ const searchPalettes = debounce((query, input) => {
   searchInputs.forEach(searchInput => {
     if (searchInput !== input) searchInput.value = query;
   });
+  syncUrl(true);
   loadPalettes(true);
 }, 250);
 searchInputs.forEach(input => input.addEventListener('input', () => searchPalettes(input.value, input)));
@@ -461,25 +493,35 @@ elements.artworks.addEventListener('click', event => {
 document.addEventListener('click', event => {
   if (!event.target.closest('.swatch, .open')) clearOnBands(document);
 });
-const parameters = new URLSearchParams(window.location.search);
-if (['new', 'popular', 'random', 'collection'].includes(parameters.get('feed'))) {
-  state.feed = parameters.get('feed');
+function applyUrlParameters(search) {
+  const parameters = new URLSearchParams(search);
+  state.feed = ['new', 'popular', 'random', 'collection'].includes(parameters.get('feed'))
+    ? parameters.get('feed')
+    : 'new';
+  state.period = ['month', 'year', 'all'].includes(parameters.get('period'))
+    ? parameters.get('period')
+    : 'month';
+  state.tag = moodTags.includes(parameters.get('tag')) ? parameters.get('tag') : '';
+  state.colorTag = colorTags.includes(parameters.get('color_tag')) ? parameters.get('color_tag') : '';
+  state.query = normalizeSearchQuery(parameters.get('q') || '');
+  searchInputs.forEach(input => { input.value = state.query; });
+  syncFilters();
+  return parameters;
 }
-if (['month', 'year', 'all'].includes(parameters.get('period'))) {
-  state.period = parameters.get('period');
-}
-if (moodTags.includes(parameters.get('tag'))) state.tag = parameters.get('tag');
-if (colorTags.includes(parameters.get('color_tag'))) state.colorTag = parameters.get('color_tag');
-state.query = normalizeSearchQuery(parameters.get('q') || '');
-searchInputs.forEach(input => { input.value = state.query; });
-syncFilters();
+
+const initialParameters = applyUrlParameters(window.location.search);
+
+window.addEventListener('popstate', () => {
+  applyUrlParameters(window.location.search);
+  loadPalettes(true);
+});
 
 const wallObserver = new IntersectionObserver(entries => {
   if (entries.some(entry => entry.isIntersecting)) loadPalettes();
 }, { root: elements.gallery, rootMargin: `${LAZY_ROOT_MARGIN}px 0px` });
 wallObserver.observe(elements.sentinel);
 
-if (parameters.get('submitted') === '1') {
+if (initialParameters.get('submitted') === '1') {
   elements.statusMessage.textContent = text.submit_success;
   window.history.replaceState(null, '', 'index.php');
 }

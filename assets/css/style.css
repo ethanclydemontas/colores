@@ -191,7 +191,6 @@ body {
 :root.theme-transitions .eyebrow,
 :root.theme-transitions .nav-link,
 :root.theme-transitions .popular-dropdown,
-:root.theme-transitions .period-option,
 :root.theme-transitions .tag-chip,
 :root.theme-transitions .search-box,
 :root.theme-transitions .search-box input,
@@ -215,6 +214,14 @@ body {
     color var(--theme-dur) var(--theme-ease),
     opacity var(--motion-duration) var(--motion-ease),
     transform var(--motion-duration) var(--motion-ease);
+}
+
+:root.theme-transitions .period-option {
+  transition:
+    background-color var(--theme-dur) var(--theme-ease),
+    border-color var(--theme-dur) var(--theme-ease),
+    color var(--theme-dur) var(--theme-ease),
+    font-size var(--motion-duration) var(--motion-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -340,14 +347,43 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   text-align: left;
   text-decoration: none;
   cursor: pointer;
-  transition: color var(--motion-duration) var(--motion-ease), background-color var(--motion-duration) var(--motion-ease);
+  transition:
+    color var(--motion-duration) var(--motion-ease),
+    background-color var(--motion-duration) var(--motion-ease),
+    border-left-color var(--motion-duration) var(--motion-ease);
 }
 .nav-link.active { border-left-color: var(--nav-accent); background: var(--paper-dark); color: var(--ink); }
 .nav-link:hover, .nav-link:active { background: var(--control-hover); }
-.popular-dropdown { border: 1px solid var(--transparent); border-radius: 0; }
+.popular-dropdown {
+  border: 1px solid var(--transparent);
+  border-radius: 0;
+  transition: border-color var(--motion-duration) var(--motion-ease);
+}
 .popular-dropdown.active { border-color: var(--border-strong); }
 .popular-dropdown .popular-toggle { font-weight: 500; }
-.period-options { display: grid; gap: 1px; padding: 4px; }
+.period-options {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--motion-duration) var(--motion-ease),
+    opacity var(--motion-duration) var(--motion-ease);
+}
+.popular-dropdown.active .period-options {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.period-options-inner {
+  display: grid;
+  gap: 1px;
+  min-height: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  transition: padding var(--motion-duration) var(--motion-ease);
+}
+.popular-dropdown.active .period-options-inner {
+  padding: 4px;
+}
 .period-option {
   width: 100%;
   padding: 7px 9px;
@@ -359,6 +395,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   text-rendering: optimizeLegibility;
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--motion-duration) var(--motion-ease),
+    color var(--motion-duration) var(--motion-ease),
+    font-size var(--motion-duration) var(--motion-ease);
 }
 .period-option:hover, .period-option:active { background: var(--control-hover); }
 .period-option.active { background: var(--paper-dark); color: var(--ink); font-size: 10px; }
